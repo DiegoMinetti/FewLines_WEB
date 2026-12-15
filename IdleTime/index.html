@@ -1,159 +1,301 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>FewLines</title>
     </head>
     <body>
+        <!--
+            FewLines IdleTime: pantalla de inactividad.
+
+            Es un fragmento. Quien lo consume lo inyecta con DOMParser o innerHTML, así que no
+            lleva <script> y la inicialización cuelga del onerror de una imagen (los scripts no se
+            ejecutan al insertar HTML; el onerror sí).
+
+            Todo lo importante está en el markup: logo, QR, teléfono y primer mensaje. Si el JS no
+            llega a correr, la pantalla igual se ve completa.
+
+            Los estilos están aislados bajo [data-idletime-root] y las medidas salen de --u, una
+            unidad que escala con la altura de la pantalla: 1u ≈ 16px en un monitor de 1080p, más
+            grande en un TV o kiosco y más chica en pantallas bajas, para que la tarjeta entre entera.
+        -->
         <div data-idletime-root>
             <style>
-            
+            /* ---------- Base aislada ---------- */
             [data-idletime-root] {
                 all: initial;
                 display: block;
+                --u: clamp(12px, min(max(16px, 1.48vh), 2.5vh), 34px);
+                font-size: var(--u);
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+                color: #333;
+                line-height: 1.3;
+                -webkit-text-size-adjust: 100%;
+                text-size-adjust: 100%;
             }
-            
-            [data-idletime-root] *,
-            [data-idletime-root] *::before,
-            [data-idletime-root] *::after {
+
+            /* Evita que los estilos del host se filtren a los elementos del fragmento */
+            [data-idletime-root] * {
                 box-sizing: border-box;
-                font-family: inherit;
+                margin: 0;
+                padding: 0;
+                border: 0;
+                font: inherit;
+                color: inherit;
+                text-decoration: none;
+                background: none;
             }
 
-            [data-idletime-root] .flit-icon {
-                font-style: normal;
-                font-size: 24px;
-                line-height: 1;
-                display: inline-block;
-                text-align: center;
+            [data-idletime-root] a:focus-visible {
+                outline: 2px solid #3f5595;
+                outline-offset: 2px;
+                border-radius: 4px;
             }
 
-            [data-idletime-root] .flit-center {
+            /* ---------- Pantalla y tarjeta ---------- */
+            [data-idletime-root] .flit-screensaver {
+                display: flex;
+                min-height: 100vh;
+                min-height: 100dvh;
+                padding: calc(var(--u) * 0.75);
+                animation: flit-fade-in 0.8s ease-in;
+            }
+
+            [data-idletime-root] .flit-card {
+                /* margin:auto centra y, si alguna vez desborda, deja el borde superior alcanzable */
+                margin: auto;
+                width: 100%;
+                max-width: calc(var(--u) * 38.5);
+                background: #fff;
+                border-radius: calc(var(--u) * 1.03);
+                box-shadow: 0 calc(var(--u) * 1.03) calc(var(--u) * 3.1) rgba(0, 0, 0, 0.18);
+            }
+
+            [data-idletime-root] .flit-card-body {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                padding: calc(var(--u) * 0.64);
+            }
+
+            /* ---------- Logo y propuesta de valor ---------- */
+            [data-idletime-root] .flit-card-image {
+                padding-top: calc(var(--u) * 0.77);
+            }
+
+            [data-idletime-root] .flit-card-image img {
+                display: block;
+                width: 100%;
+                height: auto;
+                max-height: calc(var(--u) * 7.05);
+                object-fit: contain;
+                padding: calc(var(--u) * 0.77) calc(var(--u) * 2.82);
+                border-radius: calc(var(--u) * 0.9);
+                image-rendering: -webkit-optimize-contrast;
+            }
+
+            [data-idletime-root] .flit-value-prop {
+                margin: calc(var(--u) * 0.36) 0;
+                font-size: calc(var(--u) * 1.08);
+                line-height: 1.35;
                 text-align: center;
             }
 
             [data-idletime-root] .flit-accent {
                 color: #ff6f00;
+                font-weight: 600;
             }
 
-            [data-idletime-root] .flit-row {
-                display: flex;
-                justify-content: center;
-                margin: 0;
-                width: 100%;
-            }
-
-            [data-idletime-root] .flit-col {
-                width: 100%;
-                max-width: 600px;
-            }
-
-            /*@media (min-width: 992px) {
-                [data-idletime-root] .flit-col {
-                    max-width: 66.6667%;
-                }
-            }*/
-            
-            [data-idletime-root] .flit-screensaver {
-                animation: fadeIn 0.8s ease-in;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                min-height: 100vh;
-                padding: 0 12px;
-            }
-            
-            @keyframes fadeIn {
-                from { opacity: 0; transform: scale(0.95); }
-                to { opacity:  1; transform: scale(1); }
-            }
-            
-            [data-idletime-root] .flit-card {
-                border-radius: 16px !important;
-                box-shadow: 0 16px 48px rgba(0,0,0,0.18) !important;
-                margin: 0 !important;
-                max-width: 600px;
-                max-height: 550px;
-                width: 100%;
-                overflow: hidden;
+            /* ---------- Mensajes rotativos ---------- */
+            [data-idletime-root] .flit-rotating-message {
                 position: relative;
-                background: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: calc(var(--u) * 3.33);
+                margin: calc(var(--u) * 0.62) 0;
             }
 
-            
-            [data-idletime-root] .flit-card-image {
-                padding-top: 12px;
-            }
-            
-            [data-idletime-root] .flit-card-image img {
-                border-radius: 14px;
-                max-height: 110px !important;
-                object-fit: contain !important;
-                padding: 12px 44px !important;
+            [data-idletime-root] .flit-message-text {
+                position: absolute;
+                left: 50%;
                 width: 100%;
-                height: auto;
-                image-rendering: -webkit-optimize-contrast;
-            }
-            
-            [data-idletime-root] .flit-card-content {
-                padding: 10px !important;
-            }
-            
-            [data-idletime-root] .flit-value-prop {
-                font-size: 1.05rem !important;
-                line-height: 1.35 !important;
-                margin: 0.35rem 0 !important;
+                max-width: calc(var(--u) * 35.9);
+                padding: 0 calc(var(--u) * 0.5);
+                font-size: calc(var(--u) * 1.03);
+                font-weight: 500;
+                line-height: 1.25;
+                color: #4a4a4a;
+                text-align: center;
+                opacity: 0;
+                transform: translate(-50%, calc(var(--u) * 1.4));
+                transition: opacity 0.38s ease, transform 0.38s ease;
+                will-change: transform, opacity;
             }
 
+            [data-idletime-root] .flit-message-text.flit-is-active {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
+
+            [data-idletime-root] .flit-message-text.flit-is-leaving {
+                opacity: 0;
+                transform: translate(-50%, calc(var(--u) * -1.4));
+            }
+
+            /* ---------- Beneficios ---------- */
+            [data-idletime-root] .flit-benefits-grid {
+                display: flex;
+                align-items: center;
+                justify-content: space-around;
+                gap: calc(var(--u) * 0.62);
+                margin: calc(var(--u) * 0.46) 0;
+                padding: calc(var(--u) * 0.36);
+            }
+
+            [data-idletime-root] .flit-benefit-item {
+                flex: 1;
+                text-align: center;
+            }
+
+            [data-idletime-root] .flit-icon {
+                display: inline-block;
+                font-style: normal;
+                font-size: calc(var(--u) * 1.54);
+                line-height: 1;
+                text-align: center;
+            }
+
+            [data-idletime-root] .flit-benefit-item .flit-icon {
+                display: block;
+                margin-bottom: calc(var(--u) * 0.31);
+                font-size: calc(var(--u) * 2.05);
+                color: #ff6f00;
+            }
+
+            [data-idletime-root] .flit-benefit-item p {
+                font-size: calc(var(--u) * 0.85);
+                font-weight: 600;
+                color: #666;
+            }
+
+            /* ---------- QR y teléfono ---------- */
+            [data-idletime-root] .flit-qr-section {
+                display: flex;
+                justify-content: center;
+                margin: calc(var(--u) * 0.51) 0;
+                padding: calc(var(--u) * 0.41) calc(var(--u) * 0.36);
+            }
+
+            [data-idletime-root] .flit-qr-wrapper {
+                position: relative;
+                display: inline-block;
+                flex-shrink: 0;
+                border-radius: calc(var(--u) * 0.77);
+            }
+
+            [data-idletime-root] .flit-qr-wrapper::after {
+                content: '';
+                position: absolute;
+                inset: calc(var(--u) * -0.26);
+                border-radius: calc(var(--u) * 0.64);
+                box-shadow: 0 0 0 0 rgba(63, 85, 149, 0.4);
+                animation: flit-qr-pulse 2.4s ease-out infinite;
+                pointer-events: none;
+            }
+
+            [data-idletime-root] .flit-qr-image {
+                position: relative;
+                z-index: 1;
+                display: block;
+                width: calc(var(--u) * 9.5);
+                height: calc(var(--u) * 9.5);
+                border-radius: calc(var(--u) * 0.64);
+                background: #f7f7f7;
+            }
+
+            [data-idletime-root] .flit-footer-info {
+                margin-top: calc(var(--u) * 0.82);
+                padding-top: calc(var(--u) * 0.82);
+                border-top: 1px solid #eee;
+                text-align: center;
+            }
+
+            [data-idletime-root] .flit-footer-info p {
+                display: inline-flex;
+                align-items: center;
+                gap: calc(var(--u) * 0.38);
+                font-size: calc(var(--u) * 0.92);
+                letter-spacing: 0.3px;
+                color: #666;
+            }
+
+            [data-idletime-root] .flit-footer-info .flit-icon {
+                font-size: calc(var(--u) * 1.03);
+            }
+
+            [data-idletime-root] .flit-footer-info a:hover {
+                text-decoration: underline;
+            }
+
+            /* ---------- Banner estacional ---------- */
             [data-idletime-root] .flit-seasonal-banner {
                 display: none;
+                position: relative;
                 align-items: center;
                 justify-content: center;
-                gap: 8px;
-                padding: 8px 10px;
-                border-radius: 10px;
+                gap: calc(var(--u) * 0.5);
+                height: calc(var(--u) * 2.56);
+                margin-bottom: calc(var(--u) * 0.36);
+                padding: 0 calc(var(--u) * 0.64);
+                border-radius: calc(var(--u) * 1.03) calc(var(--u) * 1.03) 0 0;
+                overflow: hidden;
+                font-size: calc(var(--u) * 1);
                 font-weight: 700;
-                font-size: 0.98rem;
                 letter-spacing: 0.2px;
                 color: #fff;
-                margin: 0.25rem 0 0.35rem 0;
-                position: relative;
-                overflow: hidden;
-                top: -4px;
-                height: 40px;
-                border-radius: 0px;
             }
-            [data-idletime-root] .flit-seasonal-banner [data-seasonal-text] {
-                position: relative;
-                z-index: 2;
-            }
+
             [data-idletime-root] .flit-seasonal-banner.flit-is-visible {
                 display: flex;
             }
 
-            [data-idletime-root] .flit-seasonal-banner .flit-seasonal-effects {
-                position: absolute;
-                inset: 0;
-                pointer-events: none;
-                z-index: 1;
+            [data-idletime-root] .flit-seasonal-banner [data-seasonal-text] {
+                position: relative;
+                z-index: 2;
             }
 
-            [data-idletime-root] .flit-seasonal-banner .flit-spark {
+            [data-idletime-root] .flit-seasonal-effects {
                 position: absolute;
-                width: 10px;
-                height: 10px;
+                inset: 0;
+                z-index: 1;
+                pointer-events: none;
+            }
+
+            [data-idletime-root].flit-is-christmas .flit-seasonal-banner {
+                background: linear-gradient(120deg, #1e7f55, #3f5595);
+                box-shadow: 0 calc(var(--u) * 0.38) calc(var(--u) * 1.15) rgba(31, 127, 85, 0.25);
+            }
+
+            [data-idletime-root].flit-is-fireworks .flit-seasonal-banner {
+                background: linear-gradient(120deg, #3f5595, #ff6f00);
+                box-shadow: 0 calc(var(--u) * 0.38) calc(var(--u) * 1.15) rgba(255, 111, 0, 0.25);
+            }
+
+            [data-idletime-root] .flit-spark {
+                position: absolute;
+                width: calc(var(--u) * 0.6);
+                height: calc(var(--u) * 0.6);
                 opacity: 0;
-                transform-origin: center;
                 transform: translate(-50%, -50%);
+                transform-origin: center;
             }
 
             [data-idletime-root] .flit-spark-star {
                 background: #fff6d5;
                 clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-                box-shadow: 0 0 8px rgba(255, 246, 213, 0.8);
-                animation: starFloat var(--dur, 3s) ease-in-out forwards;
-                animation-delay: var(--delay, 0s);
+                box-shadow: 0 0 calc(var(--u) * 0.5) rgba(255, 246, 213, 0.8);
+                animation: flit-star-float var(--dur, 3s) ease-in-out forwards;
                 transform: translate(-50%, -50%) scale(var(--scale, 1));
             }
 
@@ -171,420 +313,238 @@
                     calc(var(--sz, 9px) * -1.1) calc(var(--sz, 9px) * 1.1) 0 hsla(var(--hue, 42), 95%, 64%, 0.8),
                     calc(var(--sz, 9px) * 1.1) calc(var(--sz, 9px) * -1.1) 0 hsla(var(--hue, 42), 95%, 64%, 0.8),
                     calc(var(--sz, 9px) * -1.1) calc(var(--sz, 9px) * -1.1) 0 hsla(var(--hue, 42), 95%, 64%, 0.8);
-                animation: sparkBurst var(--dur, 2s) ease-out forwards;
-                animation-delay: var(--delay, 0s);
+                animation: flit-spark-burst var(--dur, 2s) ease-out forwards;
                 transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0.65);
             }
 
-            [data-idletime-root].flit-is-christmas .flit-seasonal-banner {
-                background: linear-gradient(120deg, #1e7f55, #3f5595);
-                box-shadow: 0 6px 18px rgba(31, 127, 85, 0.25);
+            /* ---------- Animaciones (prefijo propio para no chocar con las del host) ---------- */
+            @keyframes flit-fade-in {
+                from { opacity: 0; transform: scale(0.95); }
+                to { opacity: 1; transform: scale(1); }
             }
 
-            [data-idletime-root].flit-is-fireworks .flit-seasonal-banner {
-                background: linear-gradient(120deg, #3f5595, #ff6f00);
-                box-shadow: 0 6px 18px rgba(255, 111, 0, 0.25);
+            @keyframes flit-qr-pulse {
+                0% { box-shadow: 0 0 0 0 rgba(63, 85, 149, 0.4); opacity: 0.95; }
+                70% { box-shadow: 0 0 0 calc(var(--u) * 0.9) rgba(63, 85, 149, 0); opacity: 0; }
+                100% { box-shadow: 0 0 0 0 rgba(63, 85, 149, 0); opacity: 0; }
             }
 
-            [data-idletime-root].flit-is-christmas .flit-spark-star { animation-play-state: running; }
-            [data-idletime-root].flit-is-fireworks .flit-spark-firework { animation-play-state: running; }
-            
-            [data-idletime-root] .flit-rotating-message {
-                height: 52px;
-                margin: 0.6rem 0;
-                position: relative;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-            
-            [data-idletime-root] .flit-rotating-message .flit-message-text {
-                font-size: 1rem;
-                font-weight: 500;
-                color: #4a4a4a;
-                margin: 0;
-                line-height: 1.25;
-                opacity: 0;
-                transform: translate(-50%, 22px);
-                transition: opacity 0.38s ease, transform 0.38s ease;
-                position: absolute;
-                left: 50%;
-                transform-origin: center;
-                will-change: transform, opacity;
-                width: 100%;
-                max-width: 560px;
-                text-align: center;
-                padding: 0 8px;
-            }
-            
-            [data-idletime-root] .flit-rotating-message .flit-message-text.flit-is-active {
-                opacity: 1;
-                transform: translate(-50%, 0);
-                left: 50%;
-            }
-
-            [data-idletime-root] .flit-rotating-message .flit-message-text.flit-is-leaving {
-                opacity: 0;
-                transform: translate(-50%, -22px);
-            }
-            
-            [data-idletime-root] .flit-qr-section {
-                border-radius: 12px;
-                padding: 0.4rem 0.35rem;
-                margin: 0.5rem 0;
-                position: relative;
-                text-align: center;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 10px;
-                justify-self: center;
-            }
-
-            [data-idletime-root] .flit-qr-text {
-                color: #333;
-                font-weight: 600;
-                font-size: 0.98rem;
-                margin: 0;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                flex: 1;
-                line-height: 1.2;
-                min-width: 0;
-            }
-
-            [data-idletime-root] .flit-qr-title {
-                justify-content: flex-start;
-            }
-
-            [data-idletime-root] .flit-qr-scan {
-                display: inline-flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 6px;
-                color: #3f5595;
-                font-weight: 700;
-                text-align: center;
-            }
-            
-            [data-idletime-root] .flit-qr-wrapper {
-                position: relative;
-                display: inline-block;
-                padding: 0;
-                border-radius: 12px;
-                background: transparent;
-                box-shadow: none;
-                overflow: visible;
-                flex-shrink: 0;
-            }
-
-            [data-idletime-root] .flit-qr-wrapper::after {
-                content: '';
-                position: absolute;
-                inset: -4px;
-                border-radius: 10px;
-                box-shadow: 0 0 0 0 rgba(63,85,149,0.4);
-                animation: qrPulse 2.4s ease-out infinite;
-                z-index: 0;
-                pointer-events: none;
-            }
-
-            @keyframes qrPulse {
-                0% { box-shadow: 0 0 0 0 rgba(63,85,149,0.4); opacity: 0.95; }
-                70% { box-shadow: 0 0 0 14px rgba(63,85,149,0); opacity: 0; }
-                100% { box-shadow: 0 0 0 0 rgba(63,85,149,0); opacity: 0; }
-            }
-            
-            [data-idletime-root] .flit-qr-image {
-                position: relative;
-                border-radius: 10px;
-                display: block;
-                width: 148px !important;
-                height: 148px !important;
-                background: #f7f7f7;
-                z-index: 1;
-            }
-
-            [data-idletime-root] [data-idletime-root] .seasonal-overlay {
-                position: absolute;
-                inset: 0;
-                pointer-events: none;
-                display: none;
-                overflow: hidden;
-            }
-
-            [data-idletime-root].flit-is-christmas .seasonal-overlay,
-            [data-idletime-root].flit-is-fireworks .seasonal-overlay {
-                display: block;
-            }
-
-            [data-idletime-root] .flit-spark {
-                position: absolute;
-                width: 8px;
-                height: 8px;
-                border-radius: 50%;
-                opacity: 0;
-            }
-
-            @keyframes starFloat {
-                0% { transform: translate(-50%, calc(-50% - 16px)) scale(0.75); opacity: 0; }
+            @keyframes flit-star-float {
+                0% { transform: translate(-50%, calc(-50% - var(--u) * 1.03)) scale(0.75); opacity: 0; }
                 10% { opacity: 0.95; }
                 60% { opacity: 0.5; }
-                100% { transform: translate(-50%, calc(-50% + 22px)) scale(1.2); opacity: 0; }
+                100% { transform: translate(-50%, calc(-50% + var(--u) * 1.4)) scale(1.2); opacity: 0; }
             }
 
-            @keyframes sparkFire {
-                0% { transform: scale(0.1); opacity: 0.95; }
-                55% { transform: scale(1.35); opacity: 0.4; }
-                100% { transform: scale(1.6); opacity: 0; }
-            }
-
-            @keyframes sparkBurst {
-                0% { transform: translate(-50%, calc(-50% - 12px)) rotate(var(--rot, 0deg)) scale(0.3); opacity: 0; }
+            @keyframes flit-spark-burst {
+                0% { transform: translate(-50%, calc(-50% - var(--u) * 0.77)) rotate(var(--rot, 0deg)) scale(0.3); opacity: 0; }
                 8% { opacity: 0.95; }
                 55% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1.1); opacity: 0.55; }
-                100% { transform: translate(-50%, calc(-50% + 8px)) rotate(var(--rot, 0deg)) scale(1.4); opacity: 0; }
+                100% { transform: translate(-50%, calc(-50% + var(--u) * 0.5)) rotate(var(--rot, 0deg)) scale(1.4); opacity: 0; }
             }
-            
-            [data-idletime-root] .flit-scan-indicator {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                margin-top: 0.6rem;
-                font-size: 1rem;
-                color: #333;
-                font-weight: 600;
+
+            @media (prefers-reduced-motion: reduce) {
+                [data-idletime-root] .flit-screensaver,
+                [data-idletime-root] .flit-qr-wrapper::after {
+                    animation: none;
+                }
+                [data-idletime-root] .flit-message-text {
+                    transition: none;
+                }
             }
-            
-            [data-idletime-root] .flit-benefits-grid {
-                display: flex;
-                justify-content: space-around;
-                align-items: center;
-                gap: 0.6rem;
-                margin: 0.45rem 0;
-                padding: 0.35rem;
+
+            /* ---------- Pantallas bajas: dos columnas para que entre entera ---------- */
+            @media (max-height: 480px) and (min-width: 520px) {
+                [data-idletime-root] {
+                    --u: clamp(13px, 2.5vh, 15px);
+                }
+                [data-idletime-root] .flit-card {
+                    max-width: calc(var(--u) * 46);
+                }
+                [data-idletime-root] .flit-card-body {
+                    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+                    column-gap: calc(var(--u) * 1.2);
+                    align-items: center;
+                }
+                [data-idletime-root] .flit-card-image img {
+                    max-height: calc(var(--u) * 4.6);
+                    padding: calc(var(--u) * 0.4) calc(var(--u) * 1.6);
+                }
+                [data-idletime-root] .flit-footer-info {
+                    margin-top: calc(var(--u) * 0.5);
+                    padding-top: calc(var(--u) * 0.5);
+                }
             }
-            
-            [data-idletime-root] .flit-benefit-item {
-                text-align: center;
-                flex: 1;
+
+            /* Pantallas muy chicas: se achica todo antes que recortar */
+            @media (max-height: 480px) and (max-width: 519px) {
+                [data-idletime-root] {
+                    --u: clamp(9px, 2.5vh, 12px);
+                }
             }
-            
-            [data-idletime-root] .flit-benefit-item i {
-                font-size:  2rem;
-                color: #FF6F00;
-                margin-bottom: 0.3rem;
-                display: block;
+
+            /* Celulares angostos: logo y QR con un poco menos de aire */
+            @media (max-width: 380px) {
+                [data-idletime-root] .flit-card-image img {
+                    padding: calc(var(--u) * 0.77) calc(var(--u) * 1.8);
+                }
+                [data-idletime-root] .flit-qr-image {
+                    width: calc(var(--u) * 8.6);
+                    height: calc(var(--u) * 8.6);
+                }
             }
-            
-            [data-idletime-root] .flit-benefit-item p {
+
+            /* Sólo cuando el fragmento es la página entera (vista directa de /IdleTime/) */
+            body:has(> [data-idletime-root]:only-child) {
                 margin: 0;
-                font-size: 0.83rem;
-                font-weight: 600;
-                color: #666;
             }
-            
-            [data-idletime-root] .flit-footer-info {
-                margin-top: 0.8rem ! important;
-                padding-top:  0.8rem !important;
-                border-top: 1px solid #eee;
-            }
-            
-            [data-idletime-root] .flit-footer-info p {
-                color: #666;
-                font-size: 0.9rem;
-                margin: 0;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                letter-spacing: 0.3px;
-            }
+            </style>
 
-            [data-idletime-root] .flit-tiny {
-                font-size: 1rem;
-            }
-        </style>
-
-    <div class="flit-screensaver">
-            <div class="flit-row">
-                <div class="flit-col">
-                    
-                                        <div class="flit-card">
-                                                                <div class="flit-seasonal-banner" data-flit-seasonal-banner>
-                                                <span data-seasonal-text></span>
-                                                <span class="flit-seasonal-effects" aria-hidden="true"></span>
-                                            </div>
-
-                                            <div class="flit-card-image">
-                                            <img src="https://www.fewlines.com.ar/images/Logo_AzulGrisOscuro.png" width="761" height="191" loading="lazy" decoding="async" alt="Few Lines logo">
+            <div class="flit-screensaver">
+                <div class="flit-card" role="region" aria-label="FewLines">
+                    <div class="flit-seasonal-banner" data-flit-seasonal-banner>
+                        <span data-seasonal-text></span>
+                        <span class="flit-seasonal-effects" aria-hidden="true"></span>
                     </div>
-                    <div class="flit-card-content">
-                      <!-- Propuesta de Valor -->
-                      <p class="flit-value-prop flit-center">
-                          <span class="flit-accent" style="font-weight: 600;">Soluciones simples</span> para problemas complejos
-                      </p>
-                      <!-- Mensajes Rotativos -->
-                      <div class="flit-rotating-message flit-center">
-                                                    <p class="flit-message-text flit-is-active"></p>
-                                                    <p class="flit-message-text"></p>
-                      </div>
-                      
-                      <!-- Beneficios Grid (Horizontal) -->
-                      <div class="flit-benefits-grid">
-                          <div class="flit-benefit-item">
-                              <i class="flit-icon" aria-hidden="true">⚡</i>
-                              <p>Rápido</p>
-                          </div>
-                          <div class="flit-benefit-item">
-                              <i class="flit-icon" aria-hidden="true">✓</i>
-                              <p>Confiable</p>
-                          </div>
-                          <div class="flit-benefit-item">
-                              <i class="flit-icon" aria-hidden="true">↗</i>
-                              <p>Escalable</p>
-                          </div>
-                      </div>
-                      
-                      <!-- Sección QR (ahora es el CTA principal) -->
-                      <div class="flit-qr-section">
-                          <!-- <p class="flit-qr-text flit-qr-title">¿Hablamos de tu proyecto?</p> -->
-                          <a class="flit-qr-wrapper" data-qr-link target="_blank" rel="noopener">
-                              <img class="flit-qr-image" data-flit-qr-image src="" alt="QR hacia WhatsApp" loading="lazy" decoding="async">
-                          </a>
-                          <!-- <p class="flit-qr-text flit-qr-scan">
-                              <i class="flit-icon" aria-hidden="true">📷</i>
-                              Apunta tu cámara aquí
-                          </p> -->
-                      </div>
-                      
-                      <!-- Footer Info -->
-                      <div class="flit-center flit-footer-info">
-                          <p>
-                              <i class="flit-icon flit-tiny" style="vertical-align: middle;" aria-hidden="true">☎</i>
-                              <span data-phone-display></span>
-                          </p>
-                      </div>
-                      
+
+                    <div class="flit-card-body">
+                        <div class="flit-card-main">
+                            <div class="flit-card-image">
+                                <img src="https://www.fewlines.com.ar/images/Logo_AzulGrisOscuro.png" width="761" height="191" decoding="async" alt="Logo de FewLines">
+                            </div>
+
+                            <p class="flit-value-prop">
+                                <span class="flit-accent">Soluciones simples</span> para problemas complejos
+                            </p>
+
+                            <div class="flit-rotating-message">
+                                <p class="flit-message-text flit-is-active">💼 Transformamos tu negocio con tecnología a medida</p>
+                                <p class="flit-message-text"></p>
+                            </div>
+
+                            <div class="flit-benefits-grid">
+                                <div class="flit-benefit-item">
+                                    <i class="flit-icon" aria-hidden="true">⚡</i>
+                                    <p>Rápido</p>
+                                </div>
+                                <div class="flit-benefit-item">
+                                    <i class="flit-icon" aria-hidden="true">✓</i>
+                                    <p>Confiable</p>
+                                </div>
+                                <div class="flit-benefit-item">
+                                    <i class="flit-icon" aria-hidden="true">↗</i>
+                                    <p>Escalable</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flit-card-side">
+                            <div class="flit-qr-section">
+                                <a class="flit-qr-wrapper" data-qr-link href="https://wa.me/5491165177711" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp (se abre en una pestaña nueva)">
+                                    <!-- QR embebido como SVG (data URI): no depende de ningún servicio externo.
+                                         Para regenerarlo si cambia el número: qrencode -t SVG -m 2 -l Q -o qr.svg 'https://wa.me/NUMERO'
+                                         y reemplazar el contenido de src por "data:image/svg+xml," + el SVG con < > # codificados. -->
+                                    <img class="flit-qr-image" data-flit-qr-image src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2033%2033'%20width='33'%20height='33'%20shape-rendering='crispEdges'%3E%3Crect%20width='33'%20height='33'%20fill='%23fff'/%3E%3Cpath%20d='M2%202h7v1h-7zM10%202h1v1h-1zM12%202h2v1h-2zM15%202h2v1h-2zM20%202h3v1h-3zM24%202h7v1h-7zM2%203h1v1h-1zM8%203h1v1h-1zM10%203h2v1h-2zM14%203h2v1h-2zM17%203h1v1h-1zM19%203h1v1h-1zM22%203h1v1h-1zM24%203h1v1h-1zM30%203h1v1h-1zM2%204h1v1h-1zM4%204h3v1h-3zM8%204h1v1h-1zM12%204h2v1h-2zM15%204h3v1h-3zM20%204h1v1h-1zM24%204h1v1h-1zM26%204h3v1h-3zM30%204h1v1h-1zM2%205h1v1h-1zM4%205h3v1h-3zM8%205h1v1h-1zM12%205h1v1h-1zM17%205h1v1h-1zM19%205h1v1h-1zM22%205h1v1h-1zM24%205h1v1h-1zM26%205h3v1h-3zM30%205h1v1h-1zM2%206h1v1h-1zM4%206h3v1h-3zM8%206h1v1h-1zM11%206h1v1h-1zM14%206h3v1h-3zM19%206h3v1h-3zM24%206h1v1h-1zM26%206h3v1h-3zM30%206h1v1h-1zM2%207h1v1h-1zM8%207h1v1h-1zM11%207h1v1h-1zM19%207h1v1h-1zM22%207h1v1h-1zM24%207h1v1h-1zM30%207h1v1h-1zM2%208h7v1h-7zM10%208h1v1h-1zM12%208h1v1h-1zM14%208h1v1h-1zM16%208h1v1h-1zM18%208h1v1h-1zM20%208h1v1h-1zM22%208h1v1h-1zM24%208h7v1h-7zM11%209h2v1h-2zM14%209h2v1h-2zM18%209h3v1h-3zM3%2010h1v1h-1zM8%2010h3v1h-3zM14%2010h1v1h-1zM22%2010h2v1h-2zM29%2010h2v1h-2zM2%2011h2v1h-2zM6%2011h1v1h-1zM9%2011h3v1h-3zM13%2011h1v1h-1zM16%2011h8v1h-8zM26%2011h1v1h-1zM28%2011h2v1h-2zM2%2012h1v1h-1zM4%2012h5v1h-5zM11%2012h3v1h-3zM16%2012h1v1h-1zM18%2012h1v1h-1zM22%2012h6v1h-6zM4%2013h1v1h-1zM7%2013h1v1h-1zM9%2013h7v1h-7zM24%2013h1v1h-1zM26%2013h1v1h-1zM2%2014h2v1h-2zM5%2014h5v1h-5zM11%2014h1v1h-1zM13%2014h3v1h-3zM21%2014h4v1h-4zM29%2014h1v1h-1zM4%2015h1v1h-1zM11%2015h2v1h-2zM15%2015h1v1h-1zM20%2015h3v1h-3zM24%2015h1v1h-1zM26%2015h2v1h-2zM29%2015h2v1h-2zM2%2016h1v1h-1zM4%2016h3v1h-3zM8%2016h1v1h-1zM10%2016h3v1h-3zM17%2016h2v1h-2zM20%2016h1v1h-1zM22%2016h1v1h-1zM25%2016h1v1h-1zM29%2016h1v1h-1zM2%2017h3v1h-3zM10%2017h1v1h-1zM13%2017h2v1h-2zM18%2017h1v1h-1zM21%2017h1v1h-1zM23%2017h1v1h-1zM26%2017h5v1h-5zM2%2018h2v1h-2zM6%2018h1v1h-1zM8%2018h4v1h-4zM13%2018h2v1h-2zM16%2018h1v1h-1zM20%2018h1v1h-1zM22%2018h2v1h-2zM25%2018h1v1h-1zM27%2018h4v1h-4zM2%2019h1v1h-1zM5%2019h3v1h-3zM9%2019h1v1h-1zM11%2019h1v1h-1zM15%2019h1v1h-1zM18%2019h1v1h-1zM21%2019h1v1h-1zM23%2019h2v1h-2zM26%2019h1v1h-1zM30%2019h1v1h-1zM2%2020h7v1h-7zM10%2020h2v1h-2zM13%2020h1v1h-1zM18%2020h2v1h-2zM21%2020h1v1h-1zM26%2020h1v1h-1zM28%2020h1v1h-1zM30%2020h1v1h-1zM2%2021h1v1h-1zM4%2021h2v1h-2zM7%2021h1v1h-1zM12%2021h1v1h-1zM15%2021h4v1h-4zM21%2021h6v1h-6zM29%2021h2v1h-2zM2%2022h1v1h-1zM5%2022h1v1h-1zM7%2022h3v1h-3zM14%2022h1v1h-1zM16%2022h1v1h-1zM18%2022h3v1h-3zM22%2022h9v1h-9zM10%2023h1v1h-1zM12%2023h4v1h-4zM17%2023h6v1h-6zM26%2023h4v1h-4zM2%2024h7v1h-7zM10%2024h1v1h-1zM12%2024h4v1h-4zM17%2024h3v1h-3zM21%2024h2v1h-2zM24%2024h1v1h-1zM26%2024h1v1h-1zM29%2024h1v1h-1zM2%2025h1v1h-1zM8%2025h1v1h-1zM13%2025h1v1h-1zM18%2025h5v1h-5zM26%2025h2v1h-2zM2%2026h1v1h-1zM4%2026h3v1h-3zM8%2026h1v1h-1zM14%2026h1v1h-1zM17%2026h1v1h-1zM19%2026h1v1h-1zM21%2026h6v1h-6zM30%2026h1v1h-1zM2%2027h1v1h-1zM4%2027h3v1h-3zM8%2027h1v1h-1zM11%2027h1v1h-1zM13%2027h3v1h-3zM19%2027h4v1h-4zM25%2027h1v1h-1zM27%2027h1v1h-1zM29%2027h1v1h-1zM2%2028h1v1h-1zM4%2028h3v1h-3zM8%2028h1v1h-1zM11%2028h3v1h-3zM16%2028h4v1h-4zM21%2028h6v1h-6zM28%2028h2v1h-2zM2%2029h1v1h-1zM8%2029h1v1h-1zM10%2029h2v1h-2zM15%2029h2v1h-2zM18%2029h1v1h-1zM21%2029h1v1h-1zM23%2029h2v1h-2zM26%2029h1v1h-1zM28%2029h1v1h-1zM30%2029h1v1h-1zM2%2030h7v1h-7zM11%2030h4v1h-4zM17%2030h4v1h-4zM24%2030h1v1h-1zM26%2030h3v1h-3z'%20fill='%23000'/%3E%3C/svg%3E" width="148" height="148" alt="Código QR para escribirnos por WhatsApp">
+                                </a>
+                            </div>
+
+                            <div class="flit-footer-info">
+                                <p>
+                                    <i class="flit-icon" aria-hidden="true">☎</i>
+                                    <a data-phone-display href="tel:+5491165177711">+54 9 11 6517-7711</a>
+                                </p>
+                            </div>
+                        </div>
                     </div>
-                  </div>
                 </div>
             </div>
-        </div>
-        
-        <!-- Auto-init hack: img onerror executes even when inserted via DOMParser -->
-        <img src="data:image/gif;base64,INVALID" style="display:none" onerror="(function(evt){
-            const root = evt.target.closest('[data-idletime-root]');
-            if (!root || root.dataset.idletimeInitialized) return;
-            root.dataset.idletimeInitialized = 'true';
-            
-            const phoneNumber = '5491165177711';
-            const whatsappUrl = 'https://wa.me/' + phoneNumber;
-            const messages = [
-                '💼 Transformamos tu negocio con tecnología a medida',
-                '🚀 Despega tu empresa hacia el futuro digital',
-                '✨ Hacemos realidad tus ideas tecnológicas',
-                '🎯 Tu socio ideal en desarrollo web y gestión'
-            ];
-            
-            // Format phone
-            const phoneDisplay = root.querySelector('[data-phone-display]');
-            if (phoneDisplay) {
-                phoneDisplay.textContent = '+' + phoneNumber.slice(0,2) + ' ' + phoneNumber.slice(2,3) + ' ' + phoneNumber.slice(3,5) + ' ' + phoneNumber.slice(5,9) + '-' + phoneNumber.slice(9,13);
-            }
-            
-            // Update QR
-            const qrImg = root.querySelector('[data-flit-qr-image]');
-            const qrLink = root.querySelector('[data-qr-link]');
-            if (qrImg && qrLink) {
-                const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(whatsappUrl);
-                qrImg.src = qrSrc;
-                qrImg.setAttribute('srcset', qrSrc + ' 1x, https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=' + encodeURIComponent(whatsappUrl) + ' 2x');
-                qrLink.href = whatsappUrl;
-            }
-            
-            // Start messages
-            const nodes = Array.from(root.querySelectorAll('.flit-message-text'));
-            if (nodes.length > 0) {
-                let slot = 0, msgIndex = 0;
-                nodes[slot].textContent = messages[msgIndex];
-                msgIndex = (msgIndex + 1) % messages.length;
-                
-                setInterval(function() {
-                    const current = nodes[slot];
-                    const nextSlot = (slot + 1) % nodes.length;
-                    const next = nodes[nextSlot];
-                    next.textContent = messages[msgIndex];
-                    msgIndex = (msgIndex + 1) % messages.length;
-                    current.classList.remove('flit-is-active');
-                    current.classList.add('flit-is-leaving');
-                    next.classList.remove('flit-is-leaving');
-                    requestAnimationFrame(function() { next.classList.add('flit-is-active'); });
-                    setTimeout(function() { current.classList.remove('flit-is-leaving'); }, 420);
-                    slot = nextSlot;
-                }, 2800);
-            }
-            
-            // Seasonal effects
-            const today = new Date();
-            const month = today.getMonth();
-            const day = today.getDate();
-            const banner = root.querySelector('[data-flit-seasonal-banner]');
-            const bannerText = root.querySelector('[data-seasonal-text]');
-            
-            if (banner && bannerText) {
-                let mode = '';
+
+            <!-- Auto-init: los <script> no se ejecutan al insertar HTML; el onerror de una imagen sí. -->
+            <img src="data:image/gif;base64,INVALID" alt="" aria-hidden="true" style="display:none" onerror="(function(evt){
+                var root = evt.target.closest('[data-idletime-root]');
+                if (!root || root.dataset.idletimeInitialized) return;
+                root.dataset.idletimeInitialized = 'true';
+
+                var messages = [
+                    '💼 Transformamos tu negocio con tecnología a medida',
+                    '🚀 Despega tu empresa hacia el futuro digital',
+                    '✨ Hacemos realidad tus ideas tecnológicas',
+                    '🎯 Tu socio ideal en desarrollo web y gestión'
+                ];
+                var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                // Mensajes rotativos. El primero ya viene en el markup.
+                var nodes = Array.prototype.slice.call(root.querySelectorAll('.flit-message-text'));
+                if (nodes.length > 1) {
+                    var slot = 0, msgIndex = 1, timer = null;
+                    timer = setInterval(function () {
+                        if (!root.isConnected) { clearInterval(timer); return; } // el host ya lo quitó
+                        if (document.hidden) return;                              // pestaña en segundo plano
+                        var current = nodes[slot];
+                        var nextSlot = (slot + 1) % nodes.length;
+                        var next = nodes[nextSlot];
+                        next.textContent = messages[msgIndex];
+                        msgIndex = (msgIndex + 1) % messages.length;
+                        current.classList.remove('flit-is-active');
+                        current.classList.add('flit-is-leaving');
+                        next.classList.remove('flit-is-leaving');
+                        requestAnimationFrame(function () { next.classList.add('flit-is-active'); });
+                        setTimeout(function () { current.classList.remove('flit-is-leaving'); }, 420);
+                        slot = nextSlot;
+                    }, 2800);
+                }
+
+                // Banner estacional: Navidad del 8 al 25/12, fiestas del 26/12 al 1/1.
+                var today = new Date();
+                var month = today.getMonth(), day = today.getDate();
+                var banner = root.querySelector('[data-flit-seasonal-banner]');
+                var bannerText = root.querySelector('[data-seasonal-text]');
+                var mode = '', text = '';
                 if (month === 11 && day >= 8 && day <= 25) {
                     mode = 'flit-is-christmas';
-                    bannerText.textContent = '🎄 ¡Feliz Navidad!';
+                    text = '🎄 ¡Feliz Navidad!';
                 } else if ((month === 11 && day >= 26) || (month === 0 && day <= 1)) {
                     mode = 'flit-is-fireworks';
-                    bannerText.textContent = '🎆 ¡Felices fiestas!';
+                    text = '🎆 ¡Felices fiestas!';
                 }
-                
-                if (mode) {
-                    const effects = root.querySelector('.flit-seasonal-effects');
-                    function createSpark() {
-                        if (!effects) return;
-                        const roll = Math.random();
-                        const x = roll < 0.35 ? 4 + Math.random() * 18 : roll < 0.7 ? 78 + Math.random() * 18 : 20 + Math.random() * 60;
-                        const y = -4 + Math.random() * 108;
-                        const s = document.createElement('span');
-                        s.style.left = x + '%';
-                        s.style.top = y + '%';
-                        
-                        if (mode === 'flit-is-christmas') {
-                            s.className = 'flit-spark flit-spark-star';
-                            s.style.setProperty('--scale', (0.65 + Math.random() * 0.75).toFixed(2));
-                            const dur = 2.2 + Math.random() * 1.6;
-                            s.style.setProperty('--dur', dur.toFixed(2) + 's');
-                            s.style.setProperty('--delay', '0s');
-                            s.addEventListener('animationend', function() { s.remove(); createSpark(); }, {once: true});
-                        } else {
-                            s.className = 'flit-spark flit-spark-firework';
-                            s.style.setProperty('--sz', (7 + Math.random() * 7).toFixed(1) + 'px');
-                            s.style.setProperty('--hue', (30 + Math.random() * 50).toFixed(0));
-                            s.style.setProperty('--rot', Math.floor(Math.random() * 360) + 'deg');
-                            const dur = 1.4 + Math.random() * 1;
-                            s.style.setProperty('--dur', dur.toFixed(2) + 's');
-                            s.style.setProperty('--delay', '0s');
-                            s.addEventListener('animationend', function() { s.remove(); createSpark(); }, {once: true});
-                        }
-                        effects.appendChild(s);
-                    }
-                    
-                    const count = mode === 'flit-is-christmas' ? 5 + Math.floor(Math.random() * 5) : 5 + Math.floor(Math.random() * 4);
-                    for (let i = 0; i < count; i++) {
-                        setTimeout(createSpark, (i / count) * 2400);
-                    }
-                    
+
+                if (mode && banner && bannerText) {
                     root.classList.add(mode);
+                    bannerText.textContent = text;
                     banner.classList.add('flit-is-visible');
+
+                    var effects = root.querySelector('.flit-seasonal-effects');
+                    if (!reduceMotion && effects) {
+                        var u = parseFloat(getComputedStyle(root).fontSize) || 16;
+                        var createSpark = function () {
+                            if (!root.isConnected) return;
+                            var roll = Math.random();
+                            var x = roll < 0.35 ? 4 + Math.random() * 18 : roll < 0.7 ? 78 + Math.random() * 18 : 20 + Math.random() * 60;
+                            var y = -4 + Math.random() * 108;
+                            var s = document.createElement('span');
+                            s.style.left = x + '%';
+                            s.style.top = y + '%';
+                            if (mode === 'flit-is-christmas') {
+                                s.className = 'flit-spark flit-spark-star';
+                                s.style.setProperty('--scale', (0.65 + Math.random() * 0.75).toFixed(2));
+                                s.style.setProperty('--dur', (2.2 + Math.random() * 1.6).toFixed(2) + 's');
+                            } else {
+                                s.className = 'flit-spark flit-spark-firework';
+                                s.style.setProperty('--sz', ((7 + Math.random() * 7) * u / 16).toFixed(1) + 'px');
+                                s.style.setProperty('--hue', (30 + Math.random() * 50).toFixed(0));
+                                s.style.setProperty('--rot', Math.floor(Math.random() * 360) + 'deg');
+                                s.style.setProperty('--dur', (1.4 + Math.random()).toFixed(2) + 's');
+                            }
+                            s.addEventListener('animationend', function () { s.remove(); createSpark(); }, { once: true });
+                            effects.appendChild(s);
+                        };
+                        var count = 5 + Math.floor(Math.random() * (mode === 'flit-is-christmas' ? 5 : 4));
+                        for (var i = 0; i < count; i++) {
+                            setTimeout(createSpark, (i / count) * 2400);
+                        }
+                    }
                 }
-            }
-        })(event)">
-    </div>
-        
+            })(event)">
+        </div>
     </body>
 </html>
